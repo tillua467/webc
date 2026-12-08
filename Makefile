@@ -12,43 +12,55 @@ INCLUDE_DIR = include
 BUILD_DIR = build
 OBJECTS_DIR = $(BUILD_DIR)/objects
 INSTALL_DIR = /usr/lib
-INCLUDE_INSTALL_DIR = /usr/local/include
 
 ifeq ($(OS),Windows_NT)
     INSTALL_DIR = C:\Program Files\webc\lib
     INCLUDE_INSTALL_DIR = C:\Program Files\webc\include
-    DLL_NAME = $(BUILD_DIR)\output\webc.dll
-    STATIC_LIB_NAME = $(BUILD_DIR)\output\libwebc.lib
+	TARGETS = static dll
     INSTALL = install_windows
 else
     INSTALL_DIR = /usr/lib/
     INCLUDE_INSTALL_DIR = /usr/local/include/webc
-    DLL_NAME = $(BUILD_DIR)/output/webc.dll
-    STATIC_LIB_NAME = $(BUILD_DIR)/output/libwebc.a
+	TARGETS = shared static
     INSTALL = install_unix
 endif
 
-SRC_FILES := $(shell find $(SRC_DIR) -name '*.c')
-OBJ_FILES = $(patsubst $(SRC_DIR)/%.c, $(OBJECTS_DIR)/%.o, $(SRC_FILES))
+SRC = $(wildcard $(SRC_DIR)/*.c) \
+      $(wildcard $(SRC_DIR)/actions/*.c) \
+      $(wildcard $(SRC_DIR)/core/*.c) \
+      $(wildcard $(SRC_DIR)/md/*.c) \
+      $(wildcard $(SRC_DIR)/server/*.c) \
+      $(wildcard $(SRC_DIR)/templates/*.c) \
+      $(wildcard $(SRC_DIR)/templates/blog/*.c) \
+      $(wildcard $(SRC_DIR)/templates/markdown/*.c) \
+      $(wildcard $(SRC_DIR)/templates/pss/*.c) \
+      $(wildcard $(SRC_DIR)/templates/spp/*.c) \
+      $(wildcard $(SRC_DIR)/ui/*.c) \
+      $(wildcard $(SRC_DIR)/ui/daisy/*.c)
+OBJ = $(patsubst $(SRC_DIR)/%.c,$(OBJECTS_DIR)/%.o,$(SRC))
+OBJ_FILES = $(OBJ)
+OUTPUT_DIR = $(BUILD_DIR)/output
+LIB_NAME = $(OUTPUT_DIR)/libwebc.so
+STATIC_LIB_NAME = $(OUTPUT_DIR)/libwebc.a
+DLL_NAME = $(OUTPUT_DIR)/webc.dll
 
-LIB_NAME = $(BUILD_DIR)/output/libwebc.so
-STATIC_LIB_NAME = $(BUILD_DIR)/output/libwebc.a
-DLL_NAME = $(BUILD_DIR)/output/webc.dll
+all: $(TARGETS)
 
-all: $(BUILD_DIR) shared static dll
+ifeq ($(OS),Windows_NT)
+$(OUTPUT_DIR):
+	-mkdir $(subst /,\,$(OUTPUT_DIR))
 
-$(BUILD_DIR):
-	mkdir -p $(BUILD_DIR)/output
-	mkdir -p $(OBJECTS_DIR)/core
-	mkdir -p $(OBJECTS_DIR)/ui
-	mkdir -p $(OBJECTS_DIR)/ui/daisy
-	mkdir -p $(OBJECTS_DIR)/actions
-	mkdir -p $(OBJECTS_DIR)/server
-	mkdir -p $(OBJECTS_DIR)/server/httpd
+$(OBJECTS_DIR)/%.o: $(SRC_DIR)/%.c
+	-mkdir $(subst /,\,$(dir $@))
+	$(CC) $(CFLAGS) -c -o $@ $<
+else
+$(OUTPUT_DIR):
+	mkdir -p $(OUTPUT_DIR)
 
-$(OBJECTS_DIR)/%.o: $(SRC_DIR)/%.c | $(BUILD_DIR)
+$(OBJECTS_DIR)/%.o: $(SRC_DIR)/%.c
 	mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
+endif
 
 shared: $(BUILD_DIR) $(OBJ_FILES)
 	$(CC) -shared -o $(LIB_NAME) $(OBJ_FILES) $(LDFLAGS)
@@ -85,14 +97,18 @@ install_unix:
 install_windows:
 	# TODO
 	# Install DLL and import library (Windows specific)
-	mkdir -p $(INSTALL_DIR)
+	-mkdir $(INSTALL_DIR)
 	cp $(DLL_NAME) $(INSTALL_DIR)
 	cp $(BUILD_DIR)/output/libwebc.dll.a $(INSTALL_DIR)
 	chmod 644 $(INSTALL_DIR)/webc.dll
 	chmod 644 $(INSTALL_DIR)/libwebc.dll.a
 
+ifeq ($(OS),Windows_NT)
+	-rmdir /s /q $(BUILD_DIR)
+else
 clean:
 	rm -rf $(BUILD_DIR)
+endif
 
 compile_commands.json: $(SRC_FILES)
 	bear -- make
