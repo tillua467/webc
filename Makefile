@@ -66,16 +66,12 @@ endif
 
 shared: $(OBJ_FILES) | $(OUTPUT_DIR)
 	$(CC) -shared -o $(LIB_NAME) $(OBJ_FILES) $(LDFLAGS)
-	chmod 755 $(LIB_NAME)
 
 static: $(OBJ_FILES) | $(OUTPUT_DIR)
 	ar rcs $(STATIC_LIB_NAME) $(OBJ_FILES)
-	chmod 644 $(STATIC_LIB_NAME)
 
 dll: $(OBJ_FILES) | $(OUTPUT_DIR)
 	$(CC) -shared -o $(DLL_NAME) $(OBJ_FILES) -Wl,--out-implib,$(OUTPUT_DIR)/libwebc.dll.a $(LDFLAGS)
-	chmod 644 $(DLL_NAME)
-	chmod 644 $(OUTPUT_DIR)/libwebc.dll.a
 
 install: all
 	make $(INSTALL)
@@ -100,10 +96,6 @@ install_windows:
 	# TODO
 	# Install DLL and import library (Windows specific)
 	-mkdir $(INSTALL_DIR)
-	cp $(DLL_NAME) $(INSTALL_DIR)
-	cp $(BUILD_DIR)/output/libwebc.dll.a $(INSTALL_DIR)
-	chmod 644 $(INSTALL_DIR)/webc.dll
-	chmod 644 $(INSTALL_DIR)/libwebc.dll.a
 
 ifeq ($(OS),Windows_NT)
 clean:
