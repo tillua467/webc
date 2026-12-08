@@ -4,7 +4,7 @@ CFLAGS = -Wall -ggdb -fPIC -Iinclude -O0 -g3 -DDEBUG
 
 ifeq ($(OS),Windows_NT)
     CFLAGS += -DWINDOWS
-	LDFLAGS = -Llib/ -lcmark -lws2_32 -lpthread
+	LDFLAGS = -lcmark -lws2_32 -lpthread
 else
 	LDFLAGS = -Llib/ -lcmark
 endif
@@ -64,18 +64,18 @@ $(OBJECTS_DIR)/%.o: $(SRC_DIR)/%.c
 	$(CC) $(CFLAGS) -c -o $@ $<
 endif
 
-shared: $(BUILD_DIR) $(OBJ_FILES)
+shared: $(OBJ_FILES) | $(OUTPUT_DIR)
 	$(CC) -shared -o $(LIB_NAME) $(OBJ_FILES) $(LDFLAGS)
 	chmod 755 $(LIB_NAME)
 
-static: $(BUILD_DIR) $(OBJ_FILES)
+static: $(OBJ_FILES) | $(OUTPUT_DIR)
 	ar rcs $(STATIC_LIB_NAME) $(OBJ_FILES)
 	chmod 644 $(STATIC_LIB_NAME)
 
-dll: $(BUILD_DIR) $(OBJ_FILES)
-	$(CC) -shared -o $(DLL_NAME) $(OBJ_FILES) -Wl,--out-implib,$(BUILD_DIR)/output/libwebc.dll.a $(LDFLAGS)
+dll: $(OBJ_FILES) | $(OUTPUT_DIR)
+	$(CC) -shared -o $(DLL_NAME) $(OBJ_FILES) -Wl,--out-implib,$(OUTPUT_DIR)/libwebc.dll.a $(LDFLAGS)
 	chmod 644 $(DLL_NAME)
-	chmod 644 $(BUILD_DIR)/output/libwebc.dll.a
+	chmod 644 $(OUTPUT_DIR)/libwebc.dll.a
 
 install: all
 	make $(INSTALL)
@@ -106,6 +106,7 @@ install_windows:
 	chmod 644 $(INSTALL_DIR)/libwebc.dll.a
 
 ifeq ($(OS),Windows_NT)
+clean:
 	-rmdir /s /q $(BUILD_DIR)
 else
 clean:
