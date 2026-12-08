@@ -2,6 +2,9 @@
 #include <stdio.h>
 #include "webc-md.h"
 
+#define CLIB_IMPLEMENTATION
+#include "extern/clib.h"
+
 WEBCAPI char* WEBC_BufferInit()
 {
     char* buffer = (char*) malloc(1);
