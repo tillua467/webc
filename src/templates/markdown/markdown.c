@@ -2,8 +2,8 @@
 #include "webc-templates/template.h"
 
 #define CLIB_IMPLEMENTATION
-#include <webc/extern/clib.h>
-#include <webc/webc-core.h>
+#include "extern/clib.h"
+#include "webc-core.h"
 
 
 char* WEBC_Markdown(Template template, const char* file, Theme theme)
