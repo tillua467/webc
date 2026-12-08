@@ -1,7 +1,13 @@
 #include "webc-actions.h"
 #include <stdlib.h>
 #include <string.h>
+#ifdef WINDOWS
+#include <direct.h>
+#define MKDIR(path) _mkdir(path)
+#else
 #include <sys/stat.h>
+#define MKDIR(path) mkdir(path, 0700)
+#endif
 
 // TODO: Add to clib.h
 void CreatePath(const char *path) {
@@ -21,7 +27,7 @@ void CreatePath(const char *path) {
 
         struct stat st = {0};
         if (stat(current_dir, &st) == -1) {
-            mkdir(current_dir, 0700);
+            mkdir(current_dir);
         }
 
         token = strtok(NULL, "/");
