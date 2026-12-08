@@ -17,6 +17,7 @@ static char *strndup(const char *s, size_t n) { // windows don't have it
     }
     return copy;
 }
+#endif
 
 static int is_regular_file(const char *dir_path, const char *file_name) {
     struct stat st;
@@ -29,7 +30,6 @@ static int is_regular_file(const char *dir_path, const char *file_name) {
     free(full_path);
     return 0;
 }
-#endif
 
 static const char *get_file_extension(const char *file_name) {
     const char *dot = strrchr(file_name, '.');
