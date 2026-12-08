@@ -1,10 +1,35 @@
-
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
+#include <sys/stat.h> // for stat() and S_ISREG
 
+#ifdef _WIN32
+static char *strndup(const char *s, size_t n) { // windows don't have it
+    size_t len = strlen(s);
+    if (len > n)
+        len = n;
+    char *copy = (char *)malloc(len + 1);
+    if (copy) {
+        memcpy(copy, s, len);
+        copy[len] = '\0';
+    }
+    return copy;
+}
+
+static int is_regular_file(const char *dir_path, const char *file_name) {
+    struct stat st;
+    char *full_path = malloc(snprintf(NULL, 0, "%s/%s", dir_path, file_name) + 1);
+    snprintf(full_path, sizeof(full_path), "%s/%s", dir_path, file_name);
+    if (stat(full_path, &st) == 0){
+        free(full_path);
+        return S_ISREG(st.st_mode);
+    }
+    free(full_path);
+    return 0;
+}
+#endif
 
 static const char *get_file_extension(const char *file_name) {
     const char *dot = strrchr(file_name, '.');
@@ -26,7 +51,7 @@ static int count_md_files_in_directory(const char *path) {
     }
 
     while ((entry = readdir(dir)) != NULL) {
-        if (entry->d_type == DT_REG && strcmp(get_file_extension(entry->d_name), "md")){
+        if (is_regular_file(path, entry->d_name) && strcmp(get_file_extension(entry->d_name), "md") == 0){
             file_count++;
         }
     }
@@ -49,7 +74,7 @@ static char** listMarkdownFiles(const char *dir_path, int *num_files) {
     }
 
     while ((entry = readdir(dir)) != NULL) {
-        if (entry->d_type == DT_REG) { // Check if it is a regular file
+        if (is_regular_file(dir_path, entry->d_name)) { // Check if it is a regular file
             const char *file_name = entry->d_name;
             const char *file_extension = strrchr(file_name, '.');
             if (file_extension != NULL && strcmp(file_extension, ".md") == 0) {
