@@ -27,7 +27,7 @@ void CreatePath(const char *path) {
 
         struct stat st = {0};
         if (stat(current_dir, &st) == -1) {
-            mkdir(current_dir);
+            MKDIR(current_dir);
         }
 
         token = strtok(NULL, "/");
