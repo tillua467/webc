@@ -44,12 +44,20 @@
 #ifdef WINDOWS
     #include <winsock2.h>
     #include <ws2tcpip.h>
+    #include <windows.h>
+    #include <io.h>
+    #include <stdbool.h>
     typedef int socklen_t;
+    #ifndef SHUT_WR
+        #define SHUT_WR SD_SEND
+    #endif
+    #define CLOSE_SOCKET(s) closesocket(s)
 #else
     #include <arpa/inet.h>
     #include <netinet/in.h>
     #include <sys/socket.h>
     #include <unistd.h>
+    #define CLOSE_SOCKET(s) close(s)
 #endif
 #include <fcntl.h>
 #include <pthread.h>
@@ -66,7 +74,11 @@
 #define MAX_REQUEST_SIZE 1024
 #define MAX_PATH_LENGTH 256
 #define CHUNK_SIZE 1024
-#define PID_PATH clib_format_text("%s/.local/state/webc-daemon.pid", getenv("HOME")) // For daemon
+#ifdef _WIN32
+    #define PID_PATH clib_format_text("%s\\webc-daemon.pid", getenv("TEMP"))
+#else
+    #define PID_PATH clib_format_text("%s/.local/state/webc-daemon.pid", getenv("HOME"))
+#endif
 
 typedef char string[256] ;
 
@@ -339,6 +351,47 @@ static void restart_daemon(server_t server);
 
 HTTPDAPI void daemonize(void) 
 {
+    // Relaunch the deatched if not daemonized
+    #ifdef _WIN32
+    if (!getenv("HTTPD_DAEMONIZED")) {
+        _putenv_s("HTTPD_DAEMONIZED", "1");
+
+        char *cmdLine = strdup(GetCommandLineA());
+        if (!cmdLine) {
+            perror("strdup failed");
+            exit(EXIT_FAILURE);
+        }
+
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        ZeroMemory(&si, sizeof(si));
+        si.cb = sizeof(si);
+        ZeroMemory(&pi, sizeof(pi));
+
+        bool ok = CreateProcessA(
+            NULL, cmdLine, NULL, NULL, FALSE,
+            DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP,
+            NULL, NULL, &si, &pi);
+        free(cmdLine);
+
+        if (!ok) {
+            fprintf(stderr, "CreateProcess failed (%lu)\n", GetLastError());
+            exit(EXIT_FAILURE);
+        }
+
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+        exit(EXIT_SUCCESS); // parent exits
+    }
+
+    // Child: no console send stdio to NULL
+    _umask(0);
+    if (!freopen("NUL", "r", stdin) ||
+        !freopen("NUL", "w", stdout) ||
+        !freopen("NUL", "w", stderr)) {
+        exit(EXIT_FAILURE);
+    }
+#else
     pid_t pid;
 
     // Fork the first time
@@ -397,6 +450,7 @@ HTTPDAPI void daemonize(void)
             exit(EXIT_FAILURE);
         }
     }
+#endif
 }
 
 static void start_daemon(server_t server){
@@ -413,7 +467,7 @@ static void start_daemon(server_t server){
     daemonize();
 
     pid_t pid = getpid();
-    char* pid_str = clib_format_text("%d", pid);
+    char* pid_str = clib_format_text("%d", (int) pid); // in windows it's a long long instead of int
 
     FILE *fptr;
     fptr = fopen(PID_PATH, "w");
@@ -431,9 +485,16 @@ static void stop_daemon(){
     }
 
     INFO("Stopping daemon...");
-    char* command = clib_format_text("kill %s", pid_str);
-    clib_execute_command(command);
+#ifdef _WIN32
+    char *command = clib_format_text("taskkill /PID %d /F", atoi(pid_str));
+#else
+    char *command = clib_format_text("kill %d", atoi(pid_str));
+#endif
+    char *out = clib_execute_command(command);
+    free(out);
     free(command);
+    free(pid_str);
+    remove(PID_PATH);
 }
 
 static void restart_daemon(server_t server){
@@ -915,7 +976,7 @@ static void* handle_request(void* arg)
     free(response);
 
     shutdown(client_socket, SHUT_WR);
-    close(client_socket);
+    CLOSE_SOCKET(client_socket);
 
     return 0;
 }
@@ -950,6 +1011,13 @@ HTTPDAPI int run_server(server_t server)
 
 HTTPDAPI server_t server_init(const char* ip, int port, const char* root)
 {
+#ifdef _WIN32
+    WSADATA wsa;
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
+        fprintf(stderr, "WSAStartup failed\n");
+        exit(1);
+    }
+#endif
     server_t server;
     const int reuse = 1;
 
@@ -979,7 +1047,12 @@ HTTPDAPI server_t server_init(const char* ip, int port, const char* root)
         exit(1);
     }
 
-    if (setsockopt(server.socket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0) {
+#ifdef WINDOWS
+    if (setsockopt(server.socket, SOL_SOCKET, SO_REUSEADDR, (const char*)&reuse, sizeof(reuse)) < 0) // winsock takes const char*
+#else
+    if (setsockopt(server.socket, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) < 0)
+#endif
+    {
         perror("setsockopt");
         exit(1);
     }

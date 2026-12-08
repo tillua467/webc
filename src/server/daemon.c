@@ -63,7 +63,7 @@ void start(WEBCServe serve, Cstr ip, int port, Cstr root, Tree tree) {
         perror("fopen failed");
         exit(EXIT_FAILURE);
     }
-    fprintf(pid_file, "%d\n", pid);
+    fprintf(pid_file, "%d\n", (int)pid); // in windows pid is long long int
     fclose(pid_file);
 
     // Start the server
@@ -90,7 +90,15 @@ void stop(Tree tree)
     }
 
     INFO("Stopping daemon...");
-    kill(atoi(pid_str), SIGTERM);    
+#ifdef _WIN32
+    size_t cmdSz = snprintf(NULL, 0, "taskkill /PID %d /F", atoi(pid_str));
+    char *cmd = malloc(cmdSz + 1);
+    snprintf(cmd, sizeof(cmd) + 1, "taskkill /PID %d /F", atoi(pid_str));
+    system(cmd);
+    free(cmd);
+#else
+    kill(atoi(pid_str), SIGTERM);
+#endif
 
     char* command = clib_format_text("rm %s", path);
     clib_execute_command(command);

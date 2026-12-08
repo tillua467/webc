@@ -1,10 +1,12 @@
 CC = cc
 
 CFLAGS = -Wall -ggdb -fPIC -Iinclude -O0 -g3 -DDEBUG
-LDFLAGS = -Llib/ -lcmark
 
 ifeq ($(OS),Windows_NT)
     CFLAGS += -DWINDOWS
+	LDFLAGS = -Llib/ -lcmark -lws2_32 -lpthread
+else
+	LDFLAGS = -Llib/ -lcmark
 endif
 
 SRC_DIR = src
